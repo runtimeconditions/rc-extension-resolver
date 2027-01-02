@@ -237,3 +237,27 @@ spec:
 		t.Fatalf("expected *ConflictError, got %T: %v", err, err)
 	}
 }
+
+func TestMerge_DuplicateSchemaIDInOneExtensionFails(t *testing.T) {
+	docs := map[string][]byte{
+		uriA: []byte(`
+metadata: {id: ` + uriA + `}
+spec:
+  kinds: [{name: widget}]
+  interfaceTypes: [{name: http, targetKind: widget}]
+  schemas:
+    - id: widget-http
+      appliesToKind: widget
+      appliesToInterfaceType: http
+      schema: {type: object}
+    - id: widget-http
+      appliesToKind: widget
+      appliesToInterfaceType: http
+      schema: {type: object, required: [spec]}
+`),
+	}
+	_, err := Merge(mustResolve(t, docs, uriA))
+	if err == nil || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("expected duplicate schema id error, got %v", err)
+	}
+}

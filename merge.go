@@ -102,7 +102,12 @@ func (c *Catalog) mergeExtension(ext *ExtensionDefinition, owner string) error {
 		}
 	}
 
+	seen := make(map[string]bool, len(ext.Spec.Schemas))
 	for _, s := range ext.Spec.Schemas {
+		if seen[s.ID] {
+			return fmt.Errorf("extension %q declares schema id %q more than once", ext.Metadata.ID, s.ID)
+		}
+		seen[s.ID] = true
 		existing, ok := c.schemaIDs[s.ID]
 		if ok && existing != owner {
 			if !sameDefinition(c.schemaDef[s.ID], ext) {
