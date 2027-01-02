@@ -146,3 +146,24 @@ func TestMerge_DefinitionsFromDifferentLocationsStillConflict(t *testing.T) {
 		t.Fatalf("expected a conflict on widget/http, got %v", err)
 	}
 }
+
+func TestResolve_FullFileURLWithVersion(t *testing.T) {
+	reference := spellingFullCommon + ":v1alpha1"
+	g, err := NewResolver(NewInMemoryLoader(spellingDocs())).ResolveAll(reference, spellingShortCommon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := g.ByID[reference].Location; got != spellingFullCommon {
+		t.Fatalf("fetched %q, want %q", got, spellingFullCommon)
+	}
+	if _, err := Merge(g); err != nil {
+		t.Fatalf("one extension under two spellings must not conflict: %v", err)
+	}
+}
+
+func TestResolve_FullFileURLVersionMismatch(t *testing.T) {
+	_, err := NewResolver(NewInMemoryLoader(spellingDocs())).Resolve(spellingFullCommon + ":v2")
+	if err == nil || !strings.Contains(err.Error(), "must exactly match") {
+		t.Fatalf("expected version mismatch, got %v", err)
+	}
+}

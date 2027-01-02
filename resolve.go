@@ -124,6 +124,10 @@ func officialCatalogLocation(reference string) (string, string) {
 		return reference, ""
 	}
 	base := reference[:len(reference)-len(version)-1]
+	// Already the definition file itself: nothing to expand.
+	if name == "runtimeconditions.extension.yaml" {
+		return base, version
+	}
 	return base + "/" + url.PathEscape(version) + "/runtimeconditions.extension.yaml", version
 }
 

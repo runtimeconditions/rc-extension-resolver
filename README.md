@@ -40,6 +40,10 @@ https://runtimeconditions.io/extensions/rc/common-integrations:v1alpha1
 → https://runtimeconditions.io/extensions/rc/common-integrations/v1alpha1/runtimeconditions.extension.yaml
 ```
 
+A full definition file URL with a version
+(`.../runtimeconditions.extension.yaml:<version>`) is fetched from the file URL
+itself. A declared `metadata.version` must still match.
+
 Other references reach the loader unchanged. A custom loader can resolve opaque
 identifiers, local files, or other reference forms. The supplied HTTP loader
 fetches URLs. References retain their exact spelling in graph keys and Condition
