@@ -45,9 +45,12 @@ func (metadata *ExtensionMetadata) UnmarshalYAML(node *yaml.Node) error {
 type ExtensionSpec struct {
 	Dependencies []string `yaml:"dependencies" json:"dependencies"`
 
-	Kinds          []KindDef          `yaml:"kinds" json:"kinds"`
-	InterfaceTypes []InterfaceTypeDef `yaml:"interfaceTypes" json:"interfaceTypes"`
-	Schemas        []SchemaDef        `yaml:"schemas" json:"schemas"`
+	Kinds           []KindDef           `yaml:"kinds" json:"kinds"`
+	InterfaceTypes  []InterfaceTypeDef  `yaml:"interfaceTypes" json:"interfaceTypes"`
+	ConditionFields []ConditionFieldDef `yaml:"conditionFields" json:"conditionFields"`
+	InterfaceFields []InterfaceFieldDef `yaml:"interfaceFields" json:"interfaceFields"`
+	FieldValues     []FieldValueDef     `yaml:"fieldValues" json:"fieldValues"`
+	Schemas         []SchemaDef         `yaml:"schemas" json:"schemas"`
 }
 
 type KindDef struct {
@@ -57,6 +60,25 @@ type KindDef struct {
 type InterfaceTypeDef struct {
 	Name       string `yaml:"name" json:"name"`
 	TargetKind string `yaml:"targetKind" json:"targetKind"`
+}
+
+type ConditionFieldDef struct {
+	Name                    string   `yaml:"name" json:"name"`
+	AppliesToKinds          []string `yaml:"appliesToKinds" json:"appliesToKinds"`
+	AppliesToInterfaceTypes []string `yaml:"appliesToInterfaceTypes" json:"appliesToInterfaceTypes"`
+}
+
+type InterfaceFieldDef struct {
+	Name       string `yaml:"name" json:"name"`
+	TargetKind string `yaml:"targetKind" json:"targetKind"`
+	TargetType string `yaml:"targetType" json:"targetType"`
+}
+
+type FieldValueDef struct {
+	Field      string   `yaml:"field" json:"field"`
+	TargetKind string   `yaml:"targetKind" json:"targetKind"`
+	TargetType string   `yaml:"targetType" json:"targetType"`
+	Values     []string `yaml:"values" json:"values"`
 }
 
 type SchemaDef struct {

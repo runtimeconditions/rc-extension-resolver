@@ -56,7 +56,7 @@ func (c *Catalog) ValidateCondition(condition map[string]any) (*ValidationResult
 		return nil, fmt.Errorf("no schema bound to kind %q interface type %q", kind, interfaceType)
 	}
 
-	var messages []string
+	messages := c.vocabularyProblems(condition, kind, interfaceType)
 	for _, entry := range entries {
 		schema, err := c.compile(entry)
 		if err != nil {

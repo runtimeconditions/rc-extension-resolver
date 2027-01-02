@@ -36,8 +36,11 @@ type Catalog struct {
 	typeDef   map[interfaceTypeKey]*ExtensionDefinition
 	schemaDef map[string]*ExtensionDefinition
 	schemas   map[interfaceTypeKey][]schemaEntry
-	compiled  map[string]*compiledSchema
-	compileMu sync.Mutex
+	// definitions holds each resolved extension once, even when several
+	// references point at the same file, for vocabulary lookups.
+	definitions []*ExtensionDefinition
+	compiled    map[string]*compiledSchema
+	compileMu   sync.Mutex
 }
 
 func Merge(graph *ResolvedGraph) (*Catalog, error) {
@@ -56,7 +59,13 @@ func Merge(graph *ResolvedGraph) (*Catalog, error) {
 	for reference, definition := range graph.ByID {
 		references[definition] = append(references[definition], reference)
 	}
+	seenDefinitions := make(map[any]bool, len(graph.Extensions))
 	for _, ext := range graph.Extensions {
+		key := definitionKey(ext)
+		if !seenDefinitions[key] {
+			seenDefinitions[key] = true
+			c.definitions = append(c.definitions, ext)
+		}
 		owners := references[ext]
 		if len(owners) == 0 {
 			owners = []string{ext.Metadata.ID}
