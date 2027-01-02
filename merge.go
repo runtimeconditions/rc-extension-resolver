@@ -35,7 +35,7 @@ type Catalog struct {
 	ownerDef  map[string]*ExtensionDefinition
 	typeDef   map[interfaceTypeKey]*ExtensionDefinition
 	schemaDef map[string]*ExtensionDefinition
-	schemas   map[interfaceTypeKey][]schemaEntry
+	schemas   []schemaEntry
 	compiled  map[string]*compiledSchema
 	compileMu sync.Mutex
 }
@@ -48,7 +48,6 @@ func Merge(graph *ResolvedGraph) (*Catalog, error) {
 		ownerDef:   make(map[string]*ExtensionDefinition),
 		typeDef:    make(map[interfaceTypeKey]*ExtensionDefinition),
 		schemaDef:  make(map[string]*ExtensionDefinition),
-		schemas:    make(map[interfaceTypeKey][]schemaEntry),
 		compiled:   make(map[string]*compiledSchema),
 	}
 
@@ -117,9 +116,7 @@ func (c *Catalog) mergeExtension(ext *ExtensionDefinition, owner string) error {
 			continue
 		}
 		c.schemaIDs[s.ID], c.schemaDef[s.ID] = owner, ext
-
-		key := interfaceTypeKey{kind: s.AppliesToKind, typ: s.AppliesToInterfaceType}
-		c.schemas[key] = append(c.schemas[key], schemaEntry{def: s, ownerURI: owner})
+		c.schemas = append(c.schemas, schemaEntry{def: s, ownerURI: owner})
 	}
 	return nil
 }
@@ -171,7 +168,17 @@ func (c *Catalog) IsValidInterfaceType(kind, interfaceType string) bool {
 }
 
 func (c *Catalog) schemasFor(kind, interfaceType string) []schemaEntry {
-	return c.schemas[interfaceTypeKey{kind: kind, typ: interfaceType}]
+	entries := make([]schemaEntry, 0, len(c.schemas))
+	for _, entry := range c.schemas {
+		if entry.def.AppliesToKind != "" && entry.def.AppliesToKind != kind {
+			continue
+		}
+		if entry.def.AppliesToInterfaceType != "" && entry.def.AppliesToInterfaceType != interfaceType {
+			continue
+		}
+		entries = append(entries, entry)
+	}
+	return entries
 }
 
 // LoadAndMerge resolves rootID and its dependencies, then merges their

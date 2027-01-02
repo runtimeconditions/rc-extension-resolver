@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -77,6 +78,144 @@ func TestValidateCondition_InvalidInstanceReportsErrors(t *testing.T) {
 	}
 	if len(result.Errors) == 0 {
 		t.Fatal("expected at least one structured error")
+	}
+}
+
+func TestValidateCondition_SchemaMissingScopeFields(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		scope string
+	}{
+		{"both scopes", "appliesToKind: widget\n      appliesToInterfaceType: http"},
+		{"kind only", "appliesToKind: widget"},
+		{"interface type only", "appliesToInterfaceType: http"},
+		{"no scope", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			doc := `
+metadata: {id: ` + uriA + `}
+spec:
+  kinds: [{name: widget}]
+  interfaceTypes: [{name: http, targetKind: widget}]
+  schemas:
+    - id: scoped
+      ` + test.scope + `
+      schema:
+        type: object
+        required: [marker]
+`
+			c, err := Merge(mustResolve(t, map[string][]byte{uriA: []byte(doc)}, uriA))
+			if err != nil {
+				t.Fatalf("merge: %v", err)
+			}
+			missing, err := c.ValidateCondition(map[string]any{
+				"kind":      "widget",
+				"interface": map[string]any{"type": "http"},
+			})
+			if err != nil {
+				t.Fatalf("validate without marker: %v", err)
+			}
+			if missing.Valid {
+				t.Fatalf("expected schema with %s to apply, got valid with errors=%v", test.name, missing.Errors)
+			}
+			valid, err := c.ValidateCondition(map[string]any{
+				"kind":      "widget",
+				"marker":    true,
+				"interface": map[string]any{"type": "http"},
+			})
+			if err != nil {
+				t.Fatalf("validate with marker: %v", err)
+			}
+			if !valid.Valid {
+				t.Fatalf("expected condition with marker to pass, got %v", valid.Errors)
+			}
+		})
+	}
+}
+
+func TestValidateCondition_SchemaWithoutScopeAppliesWithScopedSchema(t *testing.T) {
+	doc := `
+metadata: {id: ` + uriA + `}
+spec:
+  kinds: [{name: widget}]
+  interfaceTypes: [{name: http, targetKind: widget}]
+  schemas:
+    - id: scoped
+      appliesToKind: widget
+      appliesToInterfaceType: http
+      schema: {type: object}
+    - id: generic
+      schema:
+        type: object
+        required: [interface]
+        properties:
+          interface:
+            type: object
+            required: [port]
+            properties:
+              port: {type: number}
+`
+	c, err := Merge(mustResolve(t, map[string][]byte{uriA: []byte(doc)}, uriA))
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+	invalid, err := c.ValidateCondition(map[string]any{
+		"kind":      "widget",
+		"interface": map[string]any{"type": "http"},
+	})
+	if err != nil {
+		t.Fatalf("validate without port: %v", err)
+	}
+	if invalid.Valid {
+		t.Fatal("expected schema without scope fields to enforce interface.port")
+	}
+	valid, err := c.ValidateCondition(map[string]any{
+		"kind":      "widget",
+		"interface": map[string]any{"type": "http", "port": 8080},
+	})
+	if err != nil {
+		t.Fatalf("validate with port: %v", err)
+	}
+	if !valid.Valid {
+		t.Fatalf("expected valid condition, got %v", valid.Errors)
+	}
+}
+
+func TestSchemasForFiltersDeclaredScopeFields(t *testing.T) {
+	doc := `
+metadata: {id: ` + uriA + `}
+spec:
+  kinds: [{name: widget}, {name: gadget}]
+  interfaceTypes:
+    - {name: http, targetKind: widget}
+    - {name: tcp, targetKind: gadget}
+  schemas:
+    - {id: both, appliesToKind: widget, appliesToInterfaceType: http, schema: {type: object}}
+    - {id: kind-only, appliesToKind: widget, schema: {type: object}}
+    - {id: type-only, appliesToInterfaceType: http, schema: {type: object}}
+    - {id: neither, schema: {type: object}}
+    - {id: kind-other, appliesToKind: gadget, schema: {type: object}}
+    - {id: type-other, appliesToInterfaceType: tcp, schema: {type: object}}
+`
+	c, err := Merge(mustResolve(t, map[string][]byte{uriA: []byte(doc)}, uriA))
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+	for _, test := range []struct {
+		kind, typ string
+		want      string
+	}{
+		{"widget", "http", "both,kind-only,type-only,neither"},
+		{"gadget", "tcp", "neither,kind-other,type-other"},
+		{"gadget", "http", "type-only,neither,kind-other"},
+	} {
+		var got []string
+		for _, entry := range c.schemasFor(test.kind, test.typ) {
+			got = append(got, entry.def.ID)
+		}
+		if strings.Join(got, ",") != test.want {
+			t.Fatalf("schemasFor(%q, %q) = %v, want %s", test.kind, test.typ, got, test.want)
+		}
 	}
 }
 
